@@ -99,7 +99,7 @@ jobs:
       id: setup-ndk
       uses: nttld/setup-ndk@v1.0.6
       with:
-        ndk-version: r25b
+        ndk-version: r26d
     
     - name: Set up Python 3.9
       uses: actions/setup-python@v5.1.0
@@ -133,6 +133,9 @@ jobs:
         done
         cd ..
         
+        # 16KB page-size alignment for Android 15+ devices (Pixel 8+, Galaxy S24/S25)
+        export LDFLAGS="-Wl,-z,max-page-size=16384"
+        export CFLAGS="-Wl,-z,max-page-size=16384"
         ARCHES="android-arm android-arm64 android-x86 android-x86_64"
         for ARCH in $ARCHES
         do
@@ -171,6 +174,15 @@ jobs:
       shell: bash
       run: |
         
+        # Strip symbol tables: removes Vala class names, source paths and
+        # symbol info that memory-scanners look for in injected agent/gadget
+        for ARCH in $ARCHES
+        do
+          strip --strip-all build-$ARCH/subprojects/frida-core/server/frida-server
+          strip --strip-all build-$ARCH/subprojects/frida-core/inject/frida-inject
+          strip --strip-all build-$ARCH/subprojects/frida-core/lib/gadget/frida-gadget.so
+        done
+
         gzip build-android-arm/subprojects/frida-core/server/frida-server
         gzip build-android-arm64/subprojects/frida-core/server/frida-server
         gzip build-android-x86/subprojects/frida-core/server/frida-server
